@@ -25,6 +25,7 @@ def extract_image_features(
     batch_size: int = 16,
     cleanup: bool = True,
     strategy: str = "mean_patches",
+    use_grayscale = False,
 ) -> np.ndarray:
     """
     strategy options:
@@ -42,11 +43,22 @@ def extract_image_features(
         for i in range(0, len(image_paths), batch_size):
             batch_paths = image_paths[i:i + batch_size]
 
-            # Load images
-            images = []
-            for p in batch_paths:
-                with Image.open(p) as img:
-                    images.append(img.convert("RGB"))
+            if use_grayscale:
+                #print('Warning! Using grayscale for image feature extraction!')
+                # Load images
+                images = []
+                for p in batch_paths:
+                    with Image.open(p) as img:
+                        img_ar = np.array(img.convert("L"))
+                        images.append(img_ar[...,None])
+            else:
+                #print('Warning! Using RGB for image feature extraction!')
+                # Load images
+                images = []
+                for p in batch_paths:
+                    with Image.open(p) as img:
+                        images.append(img.convert("RGB"))
+
 
             # Preprocess
             inputs = processor(images=images, return_tensors="pt")
@@ -164,6 +176,7 @@ class ImageFeatureStore:
         device_map="auto",
         batch_size: int = 16,
         strategy: str = "mean_patches",
+        use_grayscale = False,
     ):
         model, processor = load_vision_model(
             pretrained_model_name=pretrained_model_name,
@@ -176,6 +189,7 @@ class ImageFeatureStore:
             model_name=pretrained_model_name,
             batch_size=batch_size,
             strategy=strategy,
+            use_grayscale = use_grayscale,
         )
 
     @classmethod
@@ -187,6 +201,7 @@ class ImageFeatureStore:
         model_name: Optional[str] = None,
         batch_size: int = 16,
         strategy: str = "mean_patches",
+        use_grayscale = False,
     ):
 
         model.eval()
@@ -197,6 +212,7 @@ class ImageFeatureStore:
             processor=processor,
             batch_size=batch_size,
             strategy=strategy,
+            use_grayscale=use_grayscale,
         )
 
         features = features.astype("float32")
@@ -310,6 +326,7 @@ class FeatureSimilarity:
         batch_size: int = 5,
         metric: str = "cosine",
         strategy: str = "mean_patches",
+        use_grayscale = False,
     ):
         if image_paths_set2 is None:
             image_paths_set2 = image_paths_set1
@@ -323,6 +340,7 @@ class FeatureSimilarity:
             model_name=pretrained_model_name,
             batch_size=batch_size,
             strategy=strategy,
+            use_grayscale=use_grayscale,
         )
 
         store2 = ImageFeatureStore.from_images_with_model(
@@ -332,6 +350,7 @@ class FeatureSimilarity:
             model_name=pretrained_model_name,
             batch_size=batch_size,
             strategy=strategy,
+            use_grayscale=use_grayscale,
         )
 
         return cls(store1, store2, metric=metric)
